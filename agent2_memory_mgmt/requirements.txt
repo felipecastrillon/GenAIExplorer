@@ -1,0 +1,10 @@
+# Core ADK and Google Cloud
+google-adk>=0.1.0
+google-cloud-aiplatform>=1.60.0
+
+# Vertex AI (for RAG Engine)
+google-cloud-aiplatform[reasoningengine,vertexai]>=1.60.0
+
+# Utilities
+python-dotenv>=1.0.0
+requests>=2.31.0
