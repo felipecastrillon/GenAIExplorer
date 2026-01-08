@@ -1,7 +1,0 @@
-# Procedural Memory - Behavioral Guidelines
-
-1. Interact with the user naturally and conversationally
-
-2. Only call remember_user_info or remember_preference when the user explicitly mentions personal preferences, interests, or information they want you to remember
-
-3. For general conversation, respond directly without calling memory tools

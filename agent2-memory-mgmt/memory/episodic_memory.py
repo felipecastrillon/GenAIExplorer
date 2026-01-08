@@ -162,19 +162,92 @@ Summary: {memory.get('conversation_summary', 'N/A')}
 What worked: {memory.get('what_worked', 'N/A')}
 What to avoid: {memory.get('what_to_avoid', 'N/A')}
 Tags: {', '.join(memory.get('context_tags', []))}
+
+Full Conversation:
+{memory.get('conversation', 'N/A')}
 """
         formatted_parts.append(part.strip())
 
     return "\n\n".join(formatted_parts)
 
 
-def generate_reflection(conversation_text: str, llm_function) -> dict:
+def summarize_all_memories() -> str:
     """
-    Generate reflection from conversation text using LLM.
+    Generate a comprehensive summary of all episodic memories using Gemini.
+
+    Returns:
+        Formatted summary of all memories
+    """
+    init_episodic_memory()
+
+    # Read the raw JSON file
+    with open(EPISODIC_MEMORY_FILE, 'r') as f:
+        memories_json = f.read()
+
+    if memories_json.strip() == '{"reflections": []}':
+        return "I don't have any episodic memories saved yet. When you ask me to save conversations, I'll create memories that persist across sessions."
+
+    summary_prompt = f"""
+You are analyzing episodic memories from past conversations with a user.
+
+Your task is to create a comprehensive, well-organized summary that extracts and presents the most important information about the user across all memories.
+
+Review the JSON memories below and create a summary following these guidelines:
+1. Extract key personal information (name, preferences, favorites, interests, etc.)
+2. Identify recurring themes and topics
+3. Highlight important facts the user has shared
+4. Organize information in a clear, readable format
+5. Use markdown formatting with headers, bullet points, and emphasis
+6. Group related information together
+7. Include the total number of memories at the start
+
+Format your response as a well-structured markdown document with sections like:
+- Total Memories
+- Personal Information
+- Preferences & Favorites
+- Topics Discussed
+- Individual Memory Summaries (brief overview of each)
+
+Here are all the memories (JSON format):
+
+{memories_json}
+
+Provide a comprehensive, well-formatted summary:
+"""
+
+    try:
+        import vertexai
+        from vertexai.generative_models import GenerativeModel, GenerationConfig
+        import os
+
+        project_id = os.getenv("GOOGLE_CLOUD_PROJECT")
+        location = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
+        model_name = os.getenv("REFLECTION_MODEL", "gemini-2.0-flash-exp")
+
+        print(f"Generating memory summary with {model_name}...")
+
+        vertexai.init(project=project_id, location=location)
+        model = GenerativeModel(model_name)
+
+        response = model.generate_content(
+            summary_prompt,
+            generation_config=GenerationConfig(temperature=0.3, max_output_tokens=2048)
+        )
+
+        print(f"✓ Generated memory summary using {model_name}")
+        return response.text.strip()
+
+    except Exception as e:
+        print(f"ERROR: Failed to generate memory summary: {e}")
+        return f"Failed to generate memory summary: {str(e)}"
+
+
+def generate_reflection(conversation_text: str) -> dict:
+    """
+    Generate reflection from conversation text using Vertex AI LLM.
 
     Args:
         conversation_text: Full conversation as string
-        llm_function: Function to call LLM for reflection generation
 
     Returns:
         Dictionary with reflection fields
@@ -202,12 +275,74 @@ Conversation to analyze:
 Return only the JSON, no additional text.
 """
 
-    # This will be implemented when we have the LLM available
-    # For now, return a template
-    return {
-        "conversation": conversation_text,
-        "context_tags": ["general", "interaction"],
-        "conversation_summary": "User interaction",
-        "what_worked": "Responded to user queries",
-        "what_to_avoid": "N/A"
-    }
+    try:
+        import vertexai
+        from vertexai.generative_models import GenerativeModel, GenerationConfig
+        import json
+        import os
+
+        # Initialize Vertex AI
+        project_id = os.getenv("GOOGLE_CLOUD_PROJECT")
+        location = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
+        model_name = os.getenv("REFLECTION_MODEL", "gemini-2.0-flash-exp")
+
+        print(f"Initializing Vertex AI with project={project_id}, location={location}, model={model_name}")
+
+        vertexai.init(project=project_id, location=location)
+
+        # Create model with JSON response mode
+        model = GenerativeModel(model_name)
+
+        # Configure to return JSON
+        generation_config = GenerationConfig(
+            temperature=0.2,  # Lower temperature for more consistent JSON
+            response_mime_type="application/json"
+        )
+
+        # Generate reflection
+        print("Generating reflection with LLM...")
+        response = model.generate_content(
+            reflection_prompt,
+            generation_config=generation_config
+        )
+        response_text = response.text.strip()
+
+        print(f"LLM Response: {response_text[:200]}...")  # Show first 200 chars
+
+        # Parse the JSON response
+        reflection_data = json.loads(response_text)
+
+        # Add the full conversation text
+        reflection_data["conversation"] = conversation_text
+
+        print(f"✓ Generated reflection using {model_name}")
+        print(f"  Summary: {reflection_data.get('conversation_summary', 'N/A')}")
+        print(f"  Tags: {reflection_data.get('context_tags', [])}")
+
+        return reflection_data
+
+    except json.JSONDecodeError as e:
+        print(f"ERROR: Failed to parse JSON from LLM response: {e}")
+        print(f"LLM returned: {response_text if 'response_text' in locals() else 'No response'}")
+        print("Falling back to simple template reflection")
+        # Fallback to simple template if JSON parsing fails
+        return {
+            "conversation": conversation_text,
+            "context_tags": ["general", "interaction"],
+            "conversation_summary": "User interaction",
+            "what_worked": "Responded to user queries",
+            "what_to_avoid": "N/A"
+        }
+    except Exception as e:
+        import traceback
+        print(f"ERROR: LLM reflection generation failed with exception: {e}")
+        print(f"Full traceback:\n{traceback.format_exc()}")
+        print("Falling back to simple template reflection")
+        # Fallback to simple template if LLM fails
+        return {
+            "conversation": conversation_text,
+            "context_tags": ["general", "interaction"],
+            "conversation_summary": "User interaction",
+            "what_worked": "Responded to user queries",
+            "what_to_avoid": "N/A"
+        }

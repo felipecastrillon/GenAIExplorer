@@ -47,10 +47,9 @@ def create_rag_retrieval_tool():
     retrieve_knowledge = VertexAiRagRetrieval(
         name='retrieve_knowledge',
         description=(
-            'Use this tool ONLY when the user asks questions specifically about agent memory, '
-            'memory systems, cognitive architectures, or memory types (episodic, semantic, '
-            'procedural, working memory). Do NOT use for general questions, casual conversation, '
-            'or topics unrelated to agent memory systems.'
+            'Use this tool to retrieve documentation and reference materials from the knowledge base. '
+            'The knowledge base contains information about cognitive architectures, agent memory systems, '
+            'and LLM agents.'
         ),
         rag_resources=[
             rag.RagResource(rag_corpus=rag_corpus)

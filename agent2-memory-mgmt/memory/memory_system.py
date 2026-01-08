@@ -116,10 +116,12 @@ Use these past experiences to inform your current response."""
         # Semantic memory instructions
         semantic_section = """
 
-**Using Semantic Memory:**
-Use the retrieve_knowledge tool ONLY when users ask questions specifically about
-agent memory systems, cognitive architectures, or memory types. This knowledge base
-contains technical information about how agent memory works."""
+**Using Semantic Memory (Knowledge Base):**
+When users ask questions about cognitive architectures, agent memory systems, or
+related research topics, USE the retrieve_knowledge tool to get accurate, grounded
+information from the knowledge base. This provides factual answers backed by research
+papers and technical documentation. Always prefer using this tool over relying on
+general knowledge when the topic relates to agent memory or cognitive architectures."""
 
         # Working memory instructions
         working_section = """
@@ -128,13 +130,25 @@ contains technical information about how agent memory works."""
 Use the memory tools (remember_user_info, recall_user_info, etc.) to store
 and retrieve user information during the current session."""
 
+        # Episodic memory usage instructions
+        episodic_usage_section = """
+
+**When User Asks About Past Conversations or Memories:**
+When the user asks questions like "what did we discuss before?", "what are my past conversations?",
+"show me my memories", or similar requests about historical interactions, you should:
+1. Access the episodic memories that have been loaded (shown below in your context)
+2. Summarize the key points from those past conversation reflections
+3. Highlight what was discussed, what worked well, and important learnings
+4. Present this in a clear, concise manner to help the user recall past interactions"""
+
         # Combine all sections
         instruction = (
             base +
             procedural_section +
             episodic_section +
             semantic_section +
-            working_section
+            working_section +
+            episodic_usage_section
         )
 
         print("-----INSTRUCTION" + str(instruction))
@@ -148,12 +162,26 @@ and retrieve user information during the current session."""
         Returns:
             List of tool functions
         """
-        from ..tools.memory_tools import remember_user_info, recall_user_info
+        from ..tools.memory_tools import (
+            remember_user_info,
+            recall_user_info,
+            save_conversation_reflection,
+            get_memory_summary,
+        )
 
         tools = [
             remember_user_info,
             recall_user_info,
+            save_conversation_reflection,
+            get_memory_summary,
         ]
+
+        # Add RAG tool if configured
+        if self.rag_tool:
+            tools.append(self.rag_tool)
+
+        # Note: Google Search tool cannot be mixed with other tools in Gemini
+        # If you need Google Search, create a separate agent with only search tools
 
         return tools
 
